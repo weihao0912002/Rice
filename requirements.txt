@@ -1,0 +1,8 @@
+librosa
+noisereduce
+numpy
+scipy
+silero-vad
+soundfile
+torch
+pyannote.audio

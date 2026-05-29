@@ -1,0 +1,37 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.voice/
+.codex-venv/
+.codex-python/
+.venv/
+venv/
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Audio workspace and generated artifacts
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.ogg
+*.aac
+
+# Secrets and local configuration
+.env
+.env.*
+*.token
+hf_token*
+
+# Logs and temporary files
+*.log
+*.tmp
+tmp/
+temp/
