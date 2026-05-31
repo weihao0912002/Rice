@@ -2,16 +2,16 @@
 
 This project processes a noisy audio file, extracts the main speech, and can optionally split two speakers into separate WAV files.
 
-Current version: `0.1.0`
+Current version: `0.2.0`
 
 ## Current status
 
 - Basic denoising and main speech extraction work.
 - Two-speaker diarization works on `voice_only_output.wav`.
-- Background noise is still audible in the extracted speech.
-- Overlapping speech is not handled well yet.
+- Background noise is reduced with a two-pass profile-based denoising flow, but may still be audible.
+- Overlapping speech can optionally be processed with source separation, but quality depends heavily on the recording.
 
-The current speaker split is diarization, not true source separation. It identifies who is speaking at each time range and writes each speaker's ranges to a separate WAV. When two people speak at the same time, their voices can still bleed into each other.
+The default speaker split is diarization. It identifies who is speaking at each time range and writes each speaker's ranges to a separate WAV. For overlapping speech, the script can also try SpeechBrain SepFormer source separation and write separate source streams.
 
 ## Directory layout
 
@@ -61,6 +61,8 @@ Running `VoiceTest.py` writes:
 - `.voice\voice_only_output.wav`: denoised speech-only audio from Silero VAD
 - `.voice\speaker_1.wav`: first detected speaker, if speaker diarization is available
 - `.voice\speaker_2.wav`: second detected speaker, if speaker diarization is available
+- `.voice\source_speaker_1.wav`: first source-separated stream, if SpeechBrain is available
+- `.voice\source_speaker_2.wav`: second source-separated stream, if SpeechBrain is available
 - `.voice\_cleaned_for_diarization.wav`: temporary cleaned WAV used by pyannote
 
 The script automatically picks the latest input audio file in `.voice` with one of these extensions:
@@ -114,6 +116,12 @@ Install the two-speaker split dependency only when needed:
 
 ```powershell
 .\.voice\Scripts\python.exe -m pip install -r requirements-diarization.txt
+```
+
+Install overlap-aware source separation only when needed:
+
+```powershell
+.\.voice\Scripts\python.exe -m pip install -r requirements-separation.txt
 ```
 
 ## Hugging Face token for speaker split
@@ -174,7 +182,9 @@ Open `VoiceTest.py` and adjust these values near the top:
 
 ```python
 VAD_THRESHOLD = 0.42
-NOISE_REDUCTION_STRENGTH = 0.88
+FIRST_PASS_NOISE_REDUCTION_STRENGTH = 0.72
+PROFILE_NOISE_REDUCTION_STRENGTH = 0.92
+FINAL_NOISE_REDUCTION_STRENGTH = 0.82
 MIN_SPEECH_DURATION_MS = 200
 MIN_SILENCE_DURATION_MS = 350
 SPEECH_PAD_MS = 100
@@ -183,12 +193,13 @@ SPEECH_PAD_MS = 100
 Useful changes:
 
 - More speech kept: lower `VAD_THRESHOLD`, for example `0.35`.
-- Less background noise: raise `NOISE_REDUCTION_STRENGTH`, for example `0.92`.
+- Less background noise: raise `PROFILE_NOISE_REDUCTION_STRENGTH`, for example `0.95`.
+- Less metallic speech: lower `PROFILE_NOISE_REDUCTION_STRENGTH` or `FINAL_NOISE_REDUCTION_STRENGTH`.
 - Fewer tiny fragments: raise `MIN_SPEECH_DURATION_MS`.
 - Less silence between clips: lower `MIN_SILENCE_DURATION_MS`.
 
 ## Important limitation
 
-The speaker split is diarization: it separates speakers by time ranges.
+The `speaker_*.wav` files are diarization outputs: they separate speakers by time ranges.
 
-It works best when two people take turns speaking. If two people talk at the same time, or if background audio overlaps heavily with speech, true source separation is needed for a cleaner result.
+The `source_speaker_*.wav` files are source separation outputs: they attempt to separate overlapping voices. This can help with simultaneous speech, but the model is not guaranteed to perform well on every real-world noisy recording.

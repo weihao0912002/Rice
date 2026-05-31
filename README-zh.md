@@ -1,6 +1,6 @@
 # 人聲提取與雙人聲分離
 
-目前版本：`0.1.0`
+目前版本：`0.2.0`
 
 這個專案用來處理有背景雜音的音訊，先提取主要人聲，再可選擇把兩位說話者分別輸出成 WAV 檔。
 
@@ -8,10 +8,12 @@
 
 - 基本降噪與主要人聲提取已可運作。
 - 已可對 `voice_only_output.wav` 做兩人聲 diarization。
-- 提取後的人聲仍可聽到背景雜音。
-- 兩人同時說話或聲音重疊時，目前分離效果不好。
+- 已加入兩段式降噪：先用 VAD 找非語音片段當噪音樣本，再做 profile-based 降噪。
+- 已加入可選的 source separation，用來嘗試處理兩人同時說話。
+- 提取後的人聲仍可能聽到背景雜音，實際效果取決於錄音品質。
+- 兩人同時說話或聲音重疊時，source separation 可能改善，但不保證完全乾淨。
 
-目前的兩人分離是 speaker diarization，也就是判斷每個時間段是誰在說話，再把不同說話者的片段輸出到不同 WAV。這不是完整的 source separation，所以兩人同時說話時，聲音仍可能互相殘留。
+預設的兩人分離是 speaker diarization，也就是判斷每個時間段是誰在說話，再把不同說話者的片段輸出到不同 WAV。若要處理重疊說話，腳本會在 SpeechBrain 可用時額外嘗試 source separation。
 
 ## 目錄結構
 
@@ -61,6 +63,8 @@ git commit -m "Update voice extraction pipeline"
 - `.voice\voice_only_output.wav`：經降噪與 Silero VAD 提取後的人聲
 - `.voice\speaker_1.wav`：第一位偵測到的說話者
 - `.voice\speaker_2.wav`：第二位偵測到的說話者
+- `.voice\source_speaker_1.wav`：第一個 source-separated 聲音流
+- `.voice\source_speaker_2.wav`：第二個 source-separated 聲音流
 - `.voice\_cleaned_for_diarization.wav`：給 pyannote 使用的暫存清理音訊
 
 腳本會自動選取 `.voice` 中最新的輸入音檔，支援：
@@ -114,6 +118,12 @@ python -m venv --upgrade .voice
 
 ```powershell
 .\.voice\Scripts\python.exe -m pip install -r requirements-diarization.txt
+```
+
+只有需要處理重疊說話時，再安裝 source separation 依賴：
+
+```powershell
+.\.voice\Scripts\python.exe -m pip install -r requirements-separation.txt
 ```
 
 ## Hugging Face token
@@ -174,7 +184,9 @@ cd D:\Grandsys
 
 ```python
 VAD_THRESHOLD = 0.42
-NOISE_REDUCTION_STRENGTH = 0.88
+FIRST_PASS_NOISE_REDUCTION_STRENGTH = 0.72
+PROFILE_NOISE_REDUCTION_STRENGTH = 0.92
+FINAL_NOISE_REDUCTION_STRENGTH = 0.82
 MIN_SPEECH_DURATION_MS = 200
 MIN_SILENCE_DURATION_MS = 350
 SPEECH_PAD_MS = 100
@@ -183,12 +195,13 @@ SPEECH_PAD_MS = 100
 常見調整：
 
 - 想保留更多較小聲的人聲：降低 `VAD_THRESHOLD`，例如 `0.35`。
-- 想壓更多背景音：提高 `NOISE_REDUCTION_STRENGTH`，例如 `0.92`。
+- 想壓更多背景音：提高 `PROFILE_NOISE_REDUCTION_STRENGTH`，例如 `0.95`。
+- 如果人聲變得太金屬或不自然：降低 `PROFILE_NOISE_REDUCTION_STRENGTH` 或 `FINAL_NOISE_REDUCTION_STRENGTH`。
 - 想減少太短的片段：提高 `MIN_SPEECH_DURATION_MS`。
 - 想減少片段間空白：降低 `MIN_SILENCE_DURATION_MS`。
 
 ## 重要限制
 
-目前的 speaker split 是 diarization：依照時間範圍分辨說話者。
+`speaker_*.wav` 是 diarization 輸出：依照時間範圍分辨說話者。
 
-當兩人輪流說話時效果較好。如果兩人同時說話，或背景音與人聲高度重疊，會需要真正的 source separation 才能更乾淨地分離。
+`source_speaker_*.wav` 是 source separation 輸出：嘗試把重疊的人聲分成兩路。這對同時說話可能有幫助，但模型不一定適合每一種真實場域錄音。

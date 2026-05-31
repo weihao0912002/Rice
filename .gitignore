@@ -10,6 +10,9 @@ __pycache__/
 .venv/
 venv/
 
+# Model caches kept inside the audio workspace
+_speechbrain_sepformer/
+
 # Local editor and OS files
 .vscode/
 .idea/
